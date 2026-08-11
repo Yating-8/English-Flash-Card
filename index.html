@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#f0f7ff">
+    <title>三年級單字挑戰卡</title>
+    <style>
+        :root {
+            --bg-color: #f0f7ff;
+            --card-front: #ffffff;
+            --card-back: #fffae6;
+            --primary: #4a90e2;
+            --accent: #ff6b6b;
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            margin: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .header {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        /* 翻牌動畫設定 */
+        .scene {
+            width: min(86vw, 320px);
+            height: min(108vw, 400px);
+            max-height: 400px;
+            perspective: 600px;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            -webkit-transform-style: preserve-3d;
+            cursor: pointer;
+            position: relative;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .card.is-flipped {
+            transform: rotateY(180deg);
+            -webkit-transform: rotateY(180deg);
+        }
+
+        .card__face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border: 8px solid white;
+        }
+
+        /* 正面：提示面 */
+        .card__face--front {
+            background-color: var(--card-front);
+        }
+
+        .card__face--front .icon {
+            font-size: 8rem;
+            margin-bottom: 10px;
+        }
+
+        .card__face--front .hint {
+            font-size: 1.5rem;
+            color: #ccc;
+        }
+
+        /* 反面：答案面 */
+        .card__face--back {
+            background-color: var(--card-back);
+            transform: rotateY(180deg);
+            -webkit-transform: rotateY(180deg);
+        }
+
+        .card__face--back .word {
+            font-size: 4.5rem;
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 20px;
+        }
+
+        /* 按鈕區 */
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            padding: 0 12px 24px;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            background: white;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            box-shadow: 0 4px 0 #ddd;
+            transition: 0.1s;
+        }
+
+        button:active {
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+
+        .btn-main { background: var(--primary); color: white; box-shadow: 0 4px 0 #357abd; }
+        .btn-shuffle { background: var(--accent); color: white; box-shadow: 0 4px 0 #d64545; }
+
+        .progress {
+            margin-top: 15px;
+            font-weight: bold;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🔍 單字大挑戰</h1>
+        <p>先猜猜看是什麼字，再點一下翻開！</p>
+    </div>
+
+    <div class="scene">
+        <div class="card" id="card" onclick="flipCard()">
+            <div class="card__face card__face--front">
+                <div class="hint" id="wordNum">#1</div>
+                <div class="icon" id="emojiIcon">🐝</div>
+                <div style="color: #aaa;">點擊翻牌</div>
+            </div>
+            <div class="card__face card__face--back">
+                <div class="word" id="wordText">bee</div>
+                <button onclick="event.stopPropagation(); speak();">🔊 聽發音</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="progress" id="progress">1 / 96</div>
+
+    <div class="controls">
+        <button onclick="prevWord()">上一個</button>
+        <button class="btn-shuffle" onclick="shuffleWords()">🔀 隨機亂序</button>
+        <button class="btn-main" onclick="nextWord()">下一個</button>
+    </div>
+
+    <script>
+        // 單字與對應的 Emoji
+        const wordData = [
+            {w:"bee", e:"🐝"}, {w:"feet", e:"👣"}, {w:"green", e:"🟩"}, {w:"peel", e:"🍌"}, {w:"seed", e:"🌱"}, {w:"tree", e:"🌳"},
+            {w:"leaf", e:"🍃"}, {w:"meat", e:"🥩"}, {w:"peanut", e:"🥜"}, {w:"sea", e:"🌊"}, {w:"seal", e:"🦭"}, {w:"tea", e:"🍵"},
+            {w:"boat", e:"⛵"}, {w:"coat", e:"🧥"}, {w:"goat", e:"🐐"}, {w:"road", e:"🛣️"}, {w:"soap", e:"🧼"}, {w:"toast", e:"🍞"},
+            {w:"blow", e:"🌬️"}, {w:"bowl", e:"🥣"}, {w:"pillow", e:"🛌"}, {w:"snow", e:"❄️"}, {w:"window", e:"🪟"}, {w:"yellow", e:"🟨"},
+            {w:"mail", e:"✉️"}, {w:"nail", e:"🔨"}, {w:"rail", e:"🛤️"}, {w:"rain", e:"🌧️"}, {w:"tail", e:"🐕"}, {w:"train", e:"🚆"},
+            {w:"clay", e:"🏺"}, {w:"gray", e:"⬜"}, {w:"hay", e:"🌾"}, {w:"play", e:"🎮"}, {w:"pray", e:"🙏"}, {w:"tray", e:"🍱"},
+            {w:"boil", e:"♨️"}, {w:"coil", e:"🌀"}, {w:"coin", e:"🪙"}, {w:"foil", e:"🌯"}, {w:"oil", e:"🛢️"}, {w:"point", e:"☝️"},
+            {w:"soil", e:"🪴"}, {w:"toilet", e:"🚽"}, {w:"boy", e:"👦"}, {w:"joy", e:"🥳"}, {w:"soybean", e:"🫘"}, {w:"toy", e:"🧸"},
+            {w:"brown", e:"🟫"}, {w:"clown", e:"🤡"}, {w:"cow", e:"🐄"}, {w:"crown", e:"👑"}, {w:"gown", e:"👗"}, {w:"owl", e:"🦉"},
+            {w:"blouse", e:"👚"}, {w:"cloud", e:"☁️"}, {w:"count", e:"🔢"}, {w:"house", e:"🏠"}, {w:"mouse", e:"🖱️"}, {w:"mouth", e:"👄"},
+            {w:"bird", e:"🐦"}, {w:"girl", e:"👧"}, {w:"shirt", e:"👕"}, {w:"skirt", e:"👗"}, {w:"letter", e:"✉️"}, {w:"singer", e:"🎤"},
+            {w:"soccer", e:"⚽"}, {w:"teacher", e:"🧑‍🏫"}, {w:"nurse", e:"👩‍⚕️"}, {w:"purple", e:"🟪"}, {w:"purse", e:"👛"}, {w:"turtle", e:"🐢"},
+            {w:"arm", e:"💪"}, {w:"car", e:"🚗"}, {w:"card", e:"🃏"}, {w:"farmer", e:"👨‍🌾"}, {w:"park", e:"🌳"}, {w:"star", e:"⭐"},
+            {w:"cork", e:"🍾"}, {w:"corn", e:"🌽"}, {w:"fork", e:"🍴"}, {w:"horse", e:"🐎"}, {w:"north", e:"🧭"}, {w:"store", e:"🏪"},
+            {w:"book", e:"📖"}, {w:"cook", e:"👨‍🍳"}, {w:"foot", e:"🦶"}, {w:"hook", e:"🪝"}, {w:"look", e:"👀"}, {w:"wood", e:"🪵"},
+            {w:"food", e:"🍔"}, {w:"goose", e:"🪿"}, {w:"moon", e:"🌙"}, {w:"pool", e:"🏊"}, {w:"spoon", e:"🥄"}, {w:"zoo", e:"🦁"}
+        ];
+
+        let currentWords = [...wordData];
+        let currentIndex = 0;
+        const card = document.getElementById('card');
+
+        function updateUI() {
+            card.classList.remove('is-flipped');
+            setTimeout(() => {
+                document.getElementById('wordNum').innerText = `#${currentIndex + 1}`;
+                document.getElementById('emojiIcon').innerText = currentWords[currentIndex].e;
+                document.getElementById('wordText').innerText = currentWords[currentIndex].w;
+                document.getElementById('progress').innerText = `${currentIndex + 1} / ${currentWords.length}`;
+            }, 150);
+        }
+
+        function flipCard() {
+            const wasFlipped = card.classList.contains('is-flipped');
+            card.classList.toggle('is-flipped');
+            if (!wasFlipped) {
+                // 翻開時自動唸讀
+                setTimeout(speak, 300);
+            }
+        }
+
+        function nextWord() {
+            if (currentIndex < currentWords.length - 1) {
+                currentIndex++;
+                updateUI();
+            }
+        }
+
+        function prevWord() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                updateUI();
+            }
+        }
+
+        function shuffleWords() {
+            currentWords.sort(() => Math.random() - 0.5);
+            currentIndex = 0;
+            updateUI();
+            alert("順序已打亂！開始挑戰吧！");
+        }
+
+        function speak() {
+            const word = currentWords[currentIndex].w;
+            const utterance = new SpeechSynthesisUtterance(word);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.8;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 初始化
+        updateUI();
+
+        // 鍵盤支援
+        document.addEventListener('keydown', (e) => {
+            if (e.key === " ") { flipCard(); e.preventDefault(); }
+            if (e.key === "ArrowRight") nextWord();
+            if (e.key === "ArrowLeft") prevWord();
+        });
+    </script>
+</body>
+</html>
